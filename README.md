@@ -40,7 +40,7 @@ frame in about 16 ms at 1080p.
 
 ## Installing
 
-1. Install `dist/org.animalcrossingwebos.app_<version>_arm.ipk` with
+1. Install `dist/io.github.pustal.animalcrossingwebos_<version>_arm.ipk` with
    [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or
    `ares-install`.
 2. Start the app. Without a disc image it shows an address and a PIN: open
@@ -78,8 +78,18 @@ takes more memory than the GPU-native formats. The page skips files the
 game's loader cannot read at all (DXT3, BC4-BC6) and system files.
 
 The data folder (disc image, saves, settings, logs) is
-`/media/developer/apps/usr/palm/applications/org.animalcrossingwebos.app/data`
+`/media/developer/apps/usr/palm/applications/io.github.pustal.animalcrossingwebos/data`
 on a developer-mode install. It survives app updates but not uninstalling.
+
+### From 1.1.0 or earlier: a new app ID
+
+Since 1.2.0 the app's ID is `io.github.pustal.animalcrossingwebos` (it was `org.animalcrossingwebos.app`), as the webOS Homebrew Channel asks for IDs under a domain the author owns. The TV treats it as a new app, installed next to the old one. On its first start the new app moves the old one's data folder (game files, saves, settings) into its own when the TV lets it see that folder; otherwise upload the files again from the transfer page, or on a rooted TV move them yourself:
+
+```sh
+mv /media/developer/apps/usr/palm/applications/org.animalcrossingwebos.app/data /media/developer/apps/usr/palm/applications/io.github.pustal.animalcrossingwebos/
+```
+
+(before the new app's first start). Files on USB drives are found as before. Then remove the old app.
 
 ## Controls
 

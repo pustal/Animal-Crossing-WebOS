@@ -13,7 +13,7 @@
 #   - CMake 3.21+ and Ninja or Make
 #
 # Usage: scripts/build-webos.sh [extra cmake args...]
-# Output: dist/org.animalcrossingwebos.app_<version>_arm.ipk
+# Output: dist/io.github.pustal.animalcrossingwebos_<version>_arm.ipk
 
 set -euo pipefail
 

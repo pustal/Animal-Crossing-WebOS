@@ -10,7 +10,7 @@
 #   cmake --build build-webos && cmake --build build-webos --target webos-package
 
 cmake_minimum_required(VERSION 3.21)
-project(AnimalCrossingWebOS VERSION 1.1.0 LANGUAGES C CXX)
+project(AnimalCrossingWebOS VERSION 1.2.0 LANGUAGES C CXX)
 
 set(AC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${AC_ROOT}/cmake")
@@ -21,7 +21,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_C_EXTENSIONS ON)
 set(CMAKE_CXX_EXTENSIONS ON)
 
-set(AC_APP_ID "org.animalcrossingwebos.app" CACHE STRING "webOS application id")
+set(AC_APP_ID "io.github.pustal.animalcrossingwebos" CACHE STRING "webOS application id")
 
 # ---------------------------------------------------------------------------
 # Target: only the TV (32-bit ARM webOS). The decomp needs 32-bit pointers.

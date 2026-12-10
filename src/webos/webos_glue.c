@@ -63,6 +63,45 @@ static int ensure_dirs(const char *path)
 }
 
 /**
+ * The app's ID until 1.1.0: the Homebrew Channel asks for IDs under a domain
+ * the author owns, so it became io.github.pustal.animalcrossingwebos. The TV
+ * treats that as another app, with its own folder (see adopt_legacy_data()).
+ */
+static const char *const kLegacyAppId = "org.animalcrossingwebos.app";
+
+/**
+ * When @p data_dir ($HOME/data) does not exist yet and the app installed
+ * under its old ID (kLegacyAppId, a sibling of @p home) has one, moves it
+ * here: a rename on the same storage, so nothing is copied and no space is
+ * needed. Does nothing when the TV does not let the app see the other folder.
+ */
+static void adopt_legacy_data(const char *home, const char *data_dir)
+{
+    struct stat info;
+    if (stat(data_dir, &info) == 0)
+        return;
+    char parent[PATH_MAX];
+    snprintf(parent, sizeof(parent), "%s", home);
+    size_t length = strlen(parent);
+    while (length > 1 && parent[length - 1] == '/') // Trailing slashes.
+        parent[--length] = '\0';
+    char *slash = strrchr(parent, '/');
+    if (!slash || slash == parent)
+        return;
+    *slash = '\0';
+    char legacy[PATH_MAX];
+    const int written = snprintf(legacy, sizeof(legacy), "%s/%s/%s", parent, kLegacyAppId, kDataFolder);
+    if (written < 0 || (size_t)written >= sizeof(legacy))
+        return; // Too long to name: leave it.
+    if (stat(legacy, &info) != 0 || !S_ISDIR(info.st_mode))
+        return;
+    if (rename(legacy, data_dir) == 0)
+        fprintf(stderr, "[webos] Moved %s to %s\n", legacy, data_dir);
+    else
+        fprintf(stderr, "[webos] Could not move %s to %s (%s)\n", legacy, data_dir, strerror(errno));
+}
+
+/**
  * Chooses and enters the data folder: $AC_DATA_DIR if set, else $HOME/data,
  * else a temporary folder. @return The folder entered.
  */
@@ -79,6 +118,7 @@ static const char *enter_data_dir(void)
     const char *home = getenv("HOME");
     if (home && *home) {
         snprintf(chosen, sizeof(chosen), "%s/%s", home, kDataFolder);
+        adopt_legacy_data(home, chosen);
         if (ensure_dirs(chosen) == 0 && chdir(chosen) == 0)
             return chosen;
     }
