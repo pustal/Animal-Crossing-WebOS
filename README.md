@@ -24,12 +24,15 @@ renderer path) for webOS, with a small webOS layer in `src/webos/`:
 | `webos_present.c` | Makes each frame opaque before it is shown (the game writes alpha, which the TV's compositor would otherwise blend away), and shows an activity bar while shaders compile on first launch |
 | `webos_shader_cache.c` | Rewrites the desktop GLSL 3.30 shaders to GLSL ES 3.00, and caches linked shader programs in `shader_binaries/`: the first launch compiles them (about 30 s), later launches load them in well under a second |
 | `webos_tev_specialize.c` | Rewrites each of the port's TEV shader variants into straight-line code. The TV's Mali driver does not fold the port's generic shader, which made dialogue screens run at 6-10 fps; `tools/tev_equivalence/run.sh` checks the rewritten shaders render identically |
-| `webos_bc_decode.c` | Lets the texture pack loader use BC1/BC3/BC7 (DXT) packs on a GPU without them: reports the extensions and decodes those uploads to RGBA on the CPU |
+| `webos_bc_decode.c` | Lets the texture pack loader use BC1/BC3/BC7 (DXT) packs on a GPU without them: reports the extensions and decodes those uploads on the CPU, to RGBA or (if chosen) re-encoded to ETC2 |
+| `webos_etc2.cpp`, `webos_texture_cache.c` | ETC2 re-encoding of decoded textures with etcpak, and the `etc2_cache/` folder that keeps the results between launches; `tools/etc2_check/run.sh` checks the route, including the encoder built for the TV |
+| `webos_render_scale.c` | Internal resolution: the game draws into an offscreen framebuffer of the chosen size, scaled onto the screen at each frame; `tools/render_scale_check/run.sh` checks it |
+| `webos_gl_state.c` | Saves and restores the GL state the overlay and the scaling touch, as the port tracks GL state itself |
 | `webos_gpu_profile.c` | Optional GPU timing mode for finding expensive draws (see Troubleshooting) |
 | `webos_overlay.c` | In-game panel with the upload page address, PIN and this project's link (remote key 1, controller LB) |
-| `transfer/` | The upload page server (cpp-httplib), setup screen, USB drive and root detection, disc image and texture pack placement; the page itself is `web/index.html`. Built as `lib/libacwebos_transfer.so` with its own private C++ runtime, because the game replaces the global `operator new` with its own heap allocator |
+| `transfer/` | The upload page server (cpp-httplib), setup screen, USB drive and root detection, disc image and texture pack placement, the TV settings (`webos.ini`); the page itself is `web/index.html`. Built as `lib/libacwebos_transfer.so` with its own private C++ runtime, because the game replaces the global `operator new` with its own heap allocator |
 | `webos_remote.c` | TV remote controls (below); Back opens the pause menu instead of closing the app |
-| `glad/gl.h` | Replaces the desktop GL loader: maps the few desktop-only GL calls to ES ones and routes shader calls and buffer swaps to the files above |
+| `glad/gl.h` | Replaces the desktop GL loader: maps the few desktop-only GL calls to ES ones and routes shader calls, buffer swaps and the drawable size to the files above |
 | `webos_forced_decls.h`, `webos_bstring.c` | Reconcile the decomp's own libc declarations with the TV's glibc |
 | `cmake/GlesLinkStub.cmake` | The toolchain only ships OpenGL ES 2 libraries; the game links against a stub with the ES 3 entry points and uses the TV's real driver at run time |
 
@@ -68,16 +71,40 @@ network that send the PIN. It can:
 - create `Animal Crossing/texture_pack` on a USB drive and upload a texture
   pack folder into it (or into the TV storage). At start-up the game uses a
   pack on a USB drive automatically (a link, or a root bind mount when the app
-  cannot read the drive itself).
+  cannot read the drive itself);
+- change the TV settings (below), which the game applies while it runs.
+
+### TV settings
+
+The game's own settings are in its pause menu. These two only exist on the
+TV; they are kept in `webos.ini` in the data folder and changed from the
+upload page:
+
+- **Internal resolution**: native (the default), 540p, 720p, 900p, 1080p or
+  1440p. The game renders at that many lines and the picture is scaled to the
+  screen; the info panel stays at the screen's own resolution. Below the
+  screen's resolution is faster and softer; 1440p on a 1080p screen renders
+  more than is shown and scales it down for smoother edges, at a cost in speed.
+  It changes on the next frame.
+- **Texture pack memory**: keep BC/DXT textures as decoded RGBA (the default,
+  best quality), or re-encode them to ETC2, which the GPU reads directly: 4
+  times less video memory for textures with transparency, 8 times less for
+  opaque ones, with a small loss of quality, so larger packs fit. Re-encoding
+  adds to the first use of each texture; textures of 256x256 and up are kept
+  in `etc2_cache/` in the data folder (never when it would leave less than
+  512 MB free), so later starts load them directly, without decoding at all.
+  The page shows the cache's size and can delete it. Applies to textures
+  loaded after the change; restart the game to re-encode those already shown.
 
 Dolphin texture packs work as they are. The TV's Mali GPU shows ASTC 4x4 and
 uncompressed DDS files directly; BC1/BC3/BC7 (DXT) files, which most packs
 use, are decoded by the TV's processor the first time the game uses each
 texture (`webos_bc_decode.c`, using bcdec). That can cause a brief hitch and
 takes more memory than the GPU-native formats. The page skips files the
-game's loader cannot read at all (DXT3, BC4-BC6) and system files.
+game's loader cannot read at all (DXT3, BC4-BC6) and system files. To save
+memory with BC packs, see **Texture pack memory** below.
 
-The data folder (disc image, saves, settings, logs) is
+The data folder (disc image, saves, settings, logs, `etc2_cache/`) is
 `/media/developer/apps/usr/palm/applications/io.github.pustal.animalcrossingwebos/data`
 on a developer-mode install. It survives app updates but not uninstalling.
 
@@ -137,10 +164,14 @@ scripts/build-webos.sh
 The IPK and its Homebrew Channel manifest land in `dist/`. The first build
 downloads the SDL-webOS release it bundles.
 
-## Roadmap
+Checks that run on a Linux desktop with Mesa's software OpenGL ES
+(`libegl1-mesa-dev`, `libgles2-mesa-dev`):
 
-- Optionally re-encode decoded BC textures to ETC2 to save memory
-- Internal resolution setting
+```sh
+tools/tev_equivalence/run.sh        # specialised TEV shaders render like the generic one
+tools/render_scale_check/run.sh     # internal resolution
+WEBOS_SDK=... tools/etc2_check/run.sh   # BC -> ETC2 route (with qemu-arm, also the TV build of the encoder)
+```
 
 ## Credits
 
@@ -148,6 +179,7 @@ downloads the SDL-webOS release it bundles.
 - [flyngmt/ACGC-PC-Port](https://github.com/flyngmt/ACGC-PC-Port): the PC port (MIT)
 - [zwaetschge/ACGC-Android-Port](https://github.com/zwaetschge/ACGC-Android-Port): the OpenGL ES 3 / mobile path this build uses
 - [webosbrew](https://www.webosbrew.org/): toolchain, SDL-webOS and the Homebrew Channel
+- [etcpak](https://github.com/wolfpld/etcpak) by Bartosz Taudul: ETC2 encoding (BSD 3-clause)
 - App icon by x65943 on [GBAtemp](https://gbatemp.net); its lettering is set in [Fredoka](https://github.com/hafontia/Fredoka-One) (SIL OFL 1.1) by `tools/add_icon_title.py`
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Animal Crossing is a

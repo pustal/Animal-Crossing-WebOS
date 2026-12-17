@@ -10,6 +10,7 @@
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) 0.63.0 by yhirose | upload page server (`third_party/cpp-httplib/`) | MIT (`third_party/cpp-httplib/LICENSE`) |
 | [font8x8](https://github.com/dhepper/font8x8) by Daniel Hepper | setup screen and overlay font (`src/webos/transfer/BitmapFont.cpp`) | Public domain |
 | [bcdec](https://github.com/iOrange/bcdec) by Sergii Kudlai | BC1-BC7 texture decoding (`third_party/bcdec/`) | MIT or Unlicense (`third_party/bcdec/LICENSE`) |
+| [etcpak](https://github.com/wolfpld/etcpak) by Bartosz Taudul | ETC2 encoding of decoded BC textures (`third_party/etcpak/`, encoder core only) | BSD 3-clause (`third_party/etcpak/LICENSE.txt`) |
 | Khronos OpenGL ES 3 and KHR headers | `third_party/khronos/` (build only) | MIT (in each header) |
 | [Fredoka](https://github.com/hafontia/Fredoka-One) by The Fredoka Project Authors | the lettering in the app icons (`webos/icon.png`, `webos/largeIcon.png`); the font itself is in `tools/fonts/` (build only) | SIL OFL 1.1 (`tools/fonts/Fredoka-OFL.txt`) |
 

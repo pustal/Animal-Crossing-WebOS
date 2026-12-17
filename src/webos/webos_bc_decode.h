@@ -14,6 +14,14 @@
  * Everything else passes straight to the driver. Decoded textures use four
  * times the memory of BC7/BC3 (eight times BC1), and each is decoded once,
  * when the game first uses it.
+ *
+ * With etc2_textures = 1 in webos.ini (the upload page's "Texture pack
+ * memory" setting) the decoded image is re-encoded to ETC2 instead
+ * (webos_etc2.cpp): RGB8 ETC2 when it is fully opaque (half a byte per
+ * pixel), RGBA8 ETC2 + EAC otherwise (one byte), the same memory as the BC
+ * file or close to it. Large results are kept in etc2_cache/
+ * (webos_texture_cache.c), so later launches upload them directly. If
+ * anything in that route fails, the texture is uploaded as RGBA8 as before.
  */
 #ifndef ACWEBOS_BC_DECODE_H
 #define ACWEBOS_BC_DECODE_H
@@ -36,6 +44,12 @@ void ac_glCompressedTexImage2D(GLenum target, GLint level, GLenum internalformat
  *         these or @p size is too small for the image.
  */
 unsigned char *webos_bc_decode_rgba(GLenum format, int width, int height, const void *data, int size);
+
+/**
+ * Treats S3TC and BPTC as missing even when the driver has them, so the
+ * decode and ETC2 routes can be tested on a desktop GPU (tools/etc2_check).
+ */
+void webos_bc_decode_emulate_for_testing(void);
 
 #ifdef __cplusplus
 }

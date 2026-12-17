@@ -2,7 +2,7 @@
  * @file TransferServer.h
  * @brief A small HTTP server for the browser upload page: the disc image
  *        (on the TV or a USB drive, and moving it between them),
- *        memory-card saves and texture pack files.
+ *        memory-card saves, texture pack files and the TV-specific settings.
  *
  * Design notes for a TV:
  *  - Uploads are streamed straight to disk, never held in memory, and free
@@ -30,6 +30,7 @@ namespace acwebos
 {
 
 class Storage;
+class TvSettings;
 class UsbAccess;
 
 /** Snapshot of what the server is doing, for the TV screens to display. */
@@ -53,7 +54,7 @@ public:
      */
     static constexpr std::uint16_t kPreferredPort = 47811;
 
-    TransferServer(Storage &storage, UsbAccess &usb, std::string pin, std::string version);
+    TransferServer(Storage &storage, UsbAccess &usb, TvSettings &settings, std::string pin, std::string version);
     ~TransferServer();
 
     TransferServer(const TransferServer &)            = delete;
@@ -88,6 +89,7 @@ private:
 
     Storage &storage_;
     UsbAccess &usb_;
+    TvSettings &settings_;
     const std::string pin_;
     const std::string version_;
 

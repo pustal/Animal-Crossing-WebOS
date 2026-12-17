@@ -5,11 +5,13 @@
  * Shown for 20 seconds when the game starts and toggled with the remote's 1
  * key or a controller's left shoulder button (webos_remote.c). Drawn by webos_present.c just before each buffer
  * swap, with its own shader, vertex array and font texture. Every piece of
- * GL state it touches is saved first and restored afterwards, because the
- * port's renderer tracks GL state itself and would otherwise skip calls.
+ * GL state it touches is saved first and restored afterwards
+ * (webos_gl_state.h), because the port's renderer tracks GL state itself and
+ * would otherwise skip calls.
  */
 #include "webos_overlay.h"
 
+#include "webos_gl_state.h"
 #include "webos_transfer.h"
 
 #include <GLES3/gl3.h>
@@ -154,76 +156,6 @@ static int add_quad(int count, float x0, float y0, float x1, float y1, float u0,
     return count + 6;
 }
 
-/** GL state the overlay changes, saved before drawing and restored after. */
-typedef struct {
-    GLint program, vao, array_buffer, active_texture, texture0, sampler0, framebuffer;
-    GLint viewport[4], scissor_box[4];
-    GLint blend_src_rgb, blend_dst_rgb, blend_src_alpha, blend_dst_alpha, blend_eq_rgb, blend_eq_alpha;
-    GLboolean blend, depth_test, cull_face, scissor_test, stencil_test, depth_mask;
-    GLboolean color_mask[4];
-    GLint unpack_alignment;
-} SavedState;
-
-static void save_state(SavedState *s)
-{
-    glGetIntegerv(GL_CURRENT_PROGRAM, &s->program);
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &s->vao);
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &s->array_buffer);
-    glGetIntegerv(GL_ACTIVE_TEXTURE, &s->active_texture);
-    glActiveTexture(GL_TEXTURE0);
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &s->texture0);
-    glGetIntegerv(GL_SAMPLER_BINDING, &s->sampler0);
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &s->framebuffer);
-    glGetIntegerv(GL_VIEWPORT, s->viewport);
-    glGetIntegerv(GL_SCISSOR_BOX, s->scissor_box);
-    glGetIntegerv(GL_BLEND_SRC_RGB, &s->blend_src_rgb);
-    glGetIntegerv(GL_BLEND_DST_RGB, &s->blend_dst_rgb);
-    glGetIntegerv(GL_BLEND_SRC_ALPHA, &s->blend_src_alpha);
-    glGetIntegerv(GL_BLEND_DST_ALPHA, &s->blend_dst_alpha);
-    glGetIntegerv(GL_BLEND_EQUATION_RGB, &s->blend_eq_rgb);
-    glGetIntegerv(GL_BLEND_EQUATION_ALPHA, &s->blend_eq_alpha);
-    s->blend = glIsEnabled(GL_BLEND);
-    s->depth_test = glIsEnabled(GL_DEPTH_TEST);
-    s->cull_face = glIsEnabled(GL_CULL_FACE);
-    s->scissor_test = glIsEnabled(GL_SCISSOR_TEST);
-    s->stencil_test = glIsEnabled(GL_STENCIL_TEST);
-    glGetBooleanv(GL_DEPTH_WRITEMASK, &s->depth_mask);
-    glGetBooleanv(GL_COLOR_WRITEMASK, s->color_mask);
-    glGetIntegerv(GL_UNPACK_ALIGNMENT, &s->unpack_alignment);
-}
-
-static void set_enabled(GLenum cap, GLboolean enabled)
-{
-    if (enabled)
-        glEnable(cap);
-    else
-        glDisable(cap);
-}
-
-static void restore_state(const SavedState *s)
-{
-    glUseProgram((GLuint)s->program);
-    glBindVertexArray((GLuint)s->vao);
-    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)s->array_buffer);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, (GLuint)s->texture0);
-    glBindSampler(0, (GLuint)s->sampler0);
-    glActiveTexture((GLenum)s->active_texture);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)s->framebuffer);
-    glViewport(s->viewport[0], s->viewport[1], s->viewport[2], s->viewport[3]);
-    glScissor(s->scissor_box[0], s->scissor_box[1], s->scissor_box[2], s->scissor_box[3]);
-    glBlendFuncSeparate((GLenum)s->blend_src_rgb, (GLenum)s->blend_dst_rgb, (GLenum)s->blend_src_alpha, (GLenum)s->blend_dst_alpha);
-    glBlendEquationSeparate((GLenum)s->blend_eq_rgb, (GLenum)s->blend_eq_alpha);
-    set_enabled(GL_BLEND, s->blend);
-    set_enabled(GL_DEPTH_TEST, s->depth_test);
-    set_enabled(GL_CULL_FACE, s->cull_face);
-    set_enabled(GL_SCISSOR_TEST, s->scissor_test);
-    set_enabled(GL_STENCIL_TEST, s->stencil_test);
-    glDepthMask(s->depth_mask);
-    glColorMask(s->color_mask[0], s->color_mask[1], s->color_mask[2], s->color_mask[3]);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, s->unpack_alignment);
-}
-
 void webos_overlay_toggle(void)
 {
     s_visible = !s_visible;
@@ -254,14 +186,14 @@ void webos_overlay_draw(int width, int height)
     if (s_lines <= 0)
         return;
 
-    SavedState saved;
-    save_state(&saved);
+    WebosGlState saved;
+    webos_gl_state_save(&saved);
 
     if (!s_ready) {
         s_ready = create_resources();
         if (!s_ready) {
             s_failed = 1;
-            restore_state(&saved);
+            webos_gl_state_restore(&saved);
             return;
         }
     }
@@ -329,5 +261,5 @@ void webos_overlay_draw(int width, int height)
     glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(count * (int)sizeof(Vertex)), s_vertices);
     glDrawArrays(GL_TRIANGLES, 0, count);
 
-    restore_state(&saved);
+    webos_gl_state_restore(&saved);
 }

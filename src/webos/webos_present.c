@@ -10,11 +10,13 @@
  * cleared to 1 (colour untouched).
  *
  * glad/gl.h routes the port's SDL_GL_SwapWindow call here, which also gives a
- * per-frame hook for the remote mapping, the info overlay (webos_overlay.c)
- * and a heartbeat log.
+ * per-frame hook for the internal resolution (webos_render_scale.c: the frame
+ * is scaled onto the window first), the remote mapping, the info overlay
+ * (webos_overlay.c) and a heartbeat log.
  */
 #include "webos_platform.h"
 #include "webos_overlay.h"
+#include "webos_render_scale.h"
 
 #include <GLES3/gl3.h>
 #include <SDL.h>
@@ -96,6 +98,7 @@ void ac_SDL_GL_SwapWindow(SDL_Window *window)
 
     int drawable_w = 0, drawable_h = 0;
     SDL_GL_GetDrawableSize(window, &drawable_w, &drawable_h);
+    webos_render_scale_present(drawable_w, drawable_h);
     webos_overlay_draw(drawable_w, drawable_h);
 
     if (webos_gpu_profile_active()) {
@@ -111,6 +114,7 @@ void ac_SDL_GL_SwapWindow(SDL_Window *window)
         SDL_GL_SwapWindow(window);
     }
     ++s_frames_presented;
+    webos_render_scale_after_swap(window);
 
     if (s_frames_presented % kHeartbeatFrames == 0) {
         const GLenum error = glGetError();

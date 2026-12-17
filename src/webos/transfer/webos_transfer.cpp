@@ -14,6 +14,7 @@
 #include "SetupScreen.h"
 #include "Storage.h"
 #include "TransferServer.h"
+#include "TvSettings.h"
 #include "UsbAccess.h"
 
 #include <cstdio>
@@ -31,13 +32,16 @@ namespace
 acwebos::Storage *g_storage        = nullptr;
 acwebos::UsbAccess *g_usb          = nullptr;
 acwebos::TransferServer *g_server  = nullptr;
+acwebos::TvSettings *g_settings     = nullptr;
 
 } // namespace
 
 extern "C" void webos_transfer_boot(void)
 {
-    g_storage = new acwebos::Storage();
-    g_usb     = new acwebos::UsbAccess();
+    g_storage  = new acwebos::Storage();
+    g_usb      = new acwebos::UsbAccess();
+    g_settings = new acwebos::TvSettings(g_storage->PathFor(acwebos::TvSettings::kFileName));
+    g_settings->Load();
 
     const int applied = g_storage->ApplyPendingFiles();
     if (applied > 0)
@@ -48,7 +52,7 @@ extern "C" void webos_transfer_boot(void)
     // A disc image kept on a USB drive is linked into rom/ before the game looks there.
     g_usb->PlaceDiscImage(g_storage->Root());
 
-    g_server = new acwebos::TransferServer(*g_storage, *g_usb, acwebos::LoadOrCreatePin(*g_storage), ACWEBOS_VERSION);
+    g_server = new acwebos::TransferServer(*g_storage, *g_usb, *g_settings, acwebos::LoadOrCreatePin(*g_storage), ACWEBOS_VERSION);
     if (g_server->Start())
         std::printf("[AC/webOS] upload page on port %u\n", static_cast<unsigned>(g_server->Port()));
     else
@@ -115,6 +119,20 @@ extern "C" int webos_transfer_overlay_text(char *buffer, size_t size)
 
     std::snprintf(buffer, size, "%s", text.c_str());
     return lines;
+}
+
+extern "C" unsigned webos_transfer_settings_generation(void)
+{
+    return g_settings ? g_settings->Generation() : 0u;
+}
+
+extern "C" void webos_transfer_settings(WebosTvSettings *out)
+{
+    if (!out)
+        return;
+    const acwebos::TvSettingsValues values = g_settings ? g_settings->Get() : acwebos::TvSettingsValues{};
+    out->internal_height = values.internalHeight;
+    out->etc2_textures   = values.etc2Textures ? 1 : 0;
 }
 
 extern "C" const unsigned char *webos_font_glyph(char c)

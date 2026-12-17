@@ -5,8 +5,9 @@
  * The PC port includes <glad/gl.h> (a desktop OpenGL 3.3 loader). On the TV we
  * compile against OpenGL ES 3 instead, like the Android port does: the subset
  * of GL the renderer uses is ES 3 compatible. This header maps the few
- * desktop-only names onto ES ones, and routes shader handling and buffer
- * swaps through the webOS layer (webos_shader_cache.c, webos_present.c).
+ * desktop-only names onto ES ones, and routes shader handling, buffer
+ * swaps and the drawable size through the webOS layer (webos_shader_cache.c,
+ * webos_present.c, webos_render_scale.c).
  *
  * It must be found before the port's own pc/include/glad, so it comes first
  * on the include path (see CMakeLists.txt).
@@ -109,6 +110,14 @@ void ac_glCompressedTexImage2D(GLenum target, GLint level, GLenum internalformat
 struct SDL_Window;
 void ac_SDL_GL_SwapWindow(struct SDL_Window *window);
 #define SDL_GL_SwapWindow(window) ac_SDL_GL_SwapWindow(window)
+
+/*
+ * Drawable size routed through webos_render_scale.c: while an internal
+ * resolution is set, the port sees a window of that size and draws into an
+ * offscreen framebuffer that is scaled onto the screen at each swap.
+ */
+void ac_SDL_GL_GetDrawableSize(struct SDL_Window *window, int *width, int *height);
+#define SDL_GL_GetDrawableSize(window, width, height) ac_SDL_GL_GetDrawableSize((window), (width), (height))
 
 #ifdef __cplusplus
 }

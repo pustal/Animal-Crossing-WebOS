@@ -10,7 +10,7 @@
 #   cmake --build build-webos && cmake --build build-webos --target webos-package
 
 cmake_minimum_required(VERSION 3.21)
-project(AnimalCrossingWebOS VERSION 1.2.0 LANGUAGES C CXX)
+project(AnimalCrossingWebOS VERSION 1.3.0 LANGUAGES C CXX)
 
 set(AC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${AC_ROOT}/cmake")
@@ -166,13 +166,16 @@ set_source_files_properties("${DECOMP_ROOT}/pc/src/pc_stubs_cpp.cpp" PROPERTIES 
 # ---------------------------------------------------------------------------
 set(WEBOS_C_SOURCES
     src/webos/webos_bc_decode.c
+    src/webos/webos_gl_state.c
     src/webos/webos_glue.c
     src/webos/webos_gpu_profile.c
     src/webos/webos_overlay.c
     src/webos/webos_present.c
     src/webos/webos_remote.c
+    src/webos/webos_render_scale.c
     src/webos/webos_shader_cache.c
-    src/webos/webos_tev_specialize.c)
+    src/webos/webos_tev_specialize.c
+    src/webos/webos_texture_cache.c)
 set(WEBOS_CXX_SOURCES
     src/webos/transfer/BitmapFont.cpp
     src/webos/transfer/NetInfo.cpp
@@ -180,6 +183,7 @@ set(WEBOS_CXX_SOURCES
     src/webos/transfer/Storage.cpp
     src/webos/transfer/TextRenderer.cpp
     src/webos/transfer/TransferServer.cpp
+    src/webos/transfer/TvSettings.cpp
     src/webos/transfer/UsbAccess.cpp
     src/webos/transfer/webos_transfer.cpp)
 
@@ -239,6 +243,17 @@ add_executable(AnimalCrossing
 set_source_files_properties(${WEBOS_C_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 set_source_files_properties(src/webos/webos_bc_decode.c PROPERTIES
     INCLUDE_DIRECTORIES "${AC_ROOT}/third_party/bcdec")
+
+# ETC2 encoder (etcpak core) for re-encoding decoded BC textures; webos_etc2.cpp is its C interface.
+set(ETCPAK_SOURCES
+    "${AC_ROOT}/third_party/etcpak/ProcessRGB.cpp"
+    "${AC_ROOT}/third_party/etcpak/Tables.cpp"
+    "${AC_ROOT}/third_party/etcpak/Dither.cpp")
+target_sources(AnimalCrossing PRIVATE ${ETCPAK_SOURCES} src/webos/webos_etc2.cpp)
+set_source_files_properties(${ETCPAK_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3;-w")
+set_source_files_properties(src/webos/webos_etc2.cpp PROPERTIES
+    COMPILE_OPTIONS "-O2;-Wall;-Wextra"
+    INCLUDE_DIRECTORIES "${AC_ROOT}/third_party/etcpak")
 
 # The port includes both <SDL.h> and <SDL2/SDL_x.h>: both must resolve to the
 # bundled SDL, not to the older SDL 2 headers in the toolchain's sysroot.

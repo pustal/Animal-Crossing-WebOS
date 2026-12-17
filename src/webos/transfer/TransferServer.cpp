@@ -13,12 +13,18 @@
  *   PUT  /api/saves/:card/:name     raw body = save (staged for the next launch while playing)
  *   POST /api/texture-pack/folder?drive=<mount>   create "Animal Crossing/texture_pack" on a drive
  *   PUT  /api/texture-pack/file?drive=<mount|internal>&path=<relative .dds path>
+ *   GET  /api/settings              JSON: the TV-specific settings (webos.ini) and the ETC2 cache's size
+ *   POST /api/settings?internalResolution=<0|lines>&etc2Textures=<0|1>   saves them; the game applies
+ *                                   them while it runs
+ *   POST /api/settings/etc2-cache/clear   deletes the re-encoded textures (made again as they are used)
  */
 #include "TransferServer.h"
 
 #include "NetInfo.h"
 #include "Storage.h"
+#include "TvSettings.h"
 #include "UsbAccess.h"
+#include "webos_transfer.h"
 #include "WebPage.generated.h"
 
 // Four workers: the page uploads texture files three at a time and polls the status alongside.
@@ -287,6 +293,45 @@ const char *PackSourceName(PackSource source)
     }
 }
 
+/** Files and bytes in the ETC2 texture cache (webos_bc_decode.c). */
+struct CacheUsage {
+    std::uint64_t files = 0;
+    std::uint64_t bytes = 0;
+};
+
+/** Whether @p entry is one of the cache's files (the game writes <hash>.etc2, through a .part file). */
+bool IsCacheFile(const fs::directory_entry &entry)
+{
+    std::error_code ec;
+    return entry.is_regular_file(ec) && entry.path().extension() == ".etc2";
+}
+
+CacheUsage MeasureCache(const std::string &dir)
+{
+    CacheUsage usage;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        if (!IsCacheFile(*it))
+            continue;
+        ++usage.files;
+        usage.bytes += Storage::FileSize(it->path().string());
+    }
+    return usage;
+}
+
+/** Deletes the cache's files (not the folder: the game may be writing a new one). @return Files deleted. */
+std::uint64_t ClearCache(const std::string &dir)
+{
+    std::uint64_t removed = 0;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code removeError;
+        if (IsCacheFile(*it) && fs::remove(it->path(), removeError))
+            ++removed;
+    }
+    return removed;
+}
+
 } // namespace
 
 std::string LoadOrCreatePin(const Storage &storage)
@@ -305,8 +350,9 @@ std::string LoadOrCreatePin(const Storage &storage)
     return buffer;
 }
 
-TransferServer::TransferServer(Storage &storage, UsbAccess &usb, std::string pin, std::string version)
-    : storage_(storage), usb_(usb), pin_(std::move(pin)), version_(std::move(version))
+TransferServer::TransferServer(Storage &storage, UsbAccess &usb, TvSettings &settings, std::string pin,
+                               std::string version)
+    : storage_(storage), usb_(usb), settings_(settings), pin_(std::move(pin)), version_(std::move(version))
 {
 }
 
@@ -746,6 +792,50 @@ void TransferServer::RegisterRoutes()
         }
         MarkRestartPending();
         res.set_content("stored", kTextType);
+    });
+
+    // ---- TV settings (webos.ini) ----
+    server.Get("/api/settings", [this](const httplib::Request &, httplib::Response &res) {
+        const TvSettingsValues values = settings_.Get();
+        const CacheUsage cache        = MeasureCache(storage_.PathFor(ACWEBOS_ETC2_CACHE_DIR));
+        std::ostringstream json;
+        json << "{\"internalResolution\":" << values.internalHeight << ",\"internalChoices\":[";
+        for (std::size_t i = 0; i < TvSettings::kInternalHeights.size(); ++i)
+            json << (i ? "," : "") << TvSettings::kInternalHeights[i];
+        json << "],\"etc2Textures\":" << JsonBool(values.etc2Textures) << ",\"etc2Cache\":{\"files\":" << cache.files
+             << ",\"bytes\":" << cache.bytes << "}}";
+        res.set_content(json.str(), kJsonType);
+    });
+
+    server.Post("/api/settings", [this](const httplib::Request &req, httplib::Response &res) {
+        TvSettingsValues values = settings_.Get();
+        if (req.has_param("internalResolution")) {
+            const std::string text = req.get_param_value("internalResolution");
+            int height             = -1;
+            if (!text.empty() && text.size() <= 5 && std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; }))
+                height = std::stoi(text);
+            if (!TvSettings::IsValidHeight(height))
+                return Fail(res, 400, "That internal resolution is not offered.");
+            values.internalHeight = height;
+        }
+        if (req.has_param("etc2Textures")) {
+            const std::string text = req.get_param_value("etc2Textures");
+            if (text != "0" && text != "1")
+                return Fail(res, 400, "etc2Textures must be 0 or 1.");
+            values.etc2Textures = text == "1";
+        }
+
+        std::string error;
+        if (!settings_.Set(values, &error))
+            return Fail(res, 500, error);
+        PublishEvent("Settings saved.");
+        res.set_content("saved", kTextType);
+    });
+
+    server.Post("/api/settings/etc2-cache/clear", [this](const httplib::Request &, httplib::Response &res) {
+        const std::uint64_t removed = ClearCache(storage_.PathFor(ACWEBOS_ETC2_CACHE_DIR));
+        PublishEvent("Deleted " + std::to_string(removed) + " re-encoded texture(s).");
+        res.set_content(std::to_string(removed), kTextType);
     });
 }
 
