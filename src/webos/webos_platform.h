@@ -56,6 +56,15 @@ void webos_gpu_profile_end_swap(double start);
 /** Counts a presented frame; prints the report every few hundred frames. */
 void webos_gpu_profile_frame_done(void);
 
+/* ---- webos_crash.c ---- */
+
+/**
+ * Installs the crash report: on a fatal signal, stderr.log gets the faulting
+ * address, the CPU registers and the code addresses on the stack (as
+ * module+offset, for addr2line), plus the memory left. Called at start-up.
+ */
+void webos_crash_install(void);
+
 /* ---- webos_shader_cache.c ---- */
 
 /**

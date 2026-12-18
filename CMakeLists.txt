@@ -10,7 +10,7 @@
 #   cmake --build build-webos && cmake --build build-webos --target webos-package
 
 cmake_minimum_required(VERSION 3.21)
-project(AnimalCrossingWebOS VERSION 1.3.0 LANGUAGES C CXX)
+project(AnimalCrossingWebOS VERSION 1.3.1 LANGUAGES C CXX)
 
 set(AC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${AC_ROOT}/cmake")
@@ -166,6 +166,7 @@ set_source_files_properties("${DECOMP_ROOT}/pc/src/pc_stubs_cpp.cpp" PROPERTIES 
 # ---------------------------------------------------------------------------
 set(WEBOS_C_SOURCES
     src/webos/webos_bc_decode.c
+    src/webos/webos_crash.c
     src/webos/webos_gl_state.c
     src/webos/webos_glue.c
     src/webos/webos_gpu_profile.c

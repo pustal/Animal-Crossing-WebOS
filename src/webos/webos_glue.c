@@ -15,7 +15,6 @@
 
 #include <errno.h>
 #include <limits.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -166,28 +165,6 @@ static void link_shaders(void)
         fprintf(stderr, "[AC/webOS] could not link shaders: %s\n", strerror(errno));
 }
 
-/* ---- Crash logging ---- */
-
-/** Writes which fatal signal arrived to stderr.log, then lets it terminate the app as usual. */
-static void on_fatal_signal(int signal_number)
-{
-    /* Only async-signal-safe calls here: write(), signal(), raise(). */
-    static const char prefix[] = "[AC/webOS] fatal signal ";
-    char number[4] = { (char)('0' + signal_number / 10 % 10), (char)('0' + signal_number % 10), '\n', '\0' };
-    ssize_t ignored = write(STDERR_FILENO, prefix, sizeof(prefix) - 1);
-    ignored = write(STDERR_FILENO, number, 3);
-    (void)ignored;
-    signal(signal_number, SIG_DFL);
-    raise(signal_number);
-}
-
-static void install_crash_logger(void)
-{
-    const int fatal[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
-    for (size_t i = 0; i < sizeof(fatal) / sizeof(fatal[0]); ++i)
-        signal(fatal[i], on_fatal_signal);
-}
-
 /* ---- Frame profiler switch ---- */
 
 /** The port's frame profiler (pc_profiler.c), normally enabled with --profile. */
@@ -227,7 +204,7 @@ void android_bootstrap(void)
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
 
-    install_crash_logger();
+    webos_crash_install();
     enable_profiler_if_requested();
     webos_gpu_profile_init();          /* before any shader is created */
     webos_remote_set_hints();          /* before pc_main.c calls SDL_Init */
