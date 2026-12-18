@@ -61,9 +61,17 @@ void webos_gpu_profile_frame_done(void);
 /**
  * Installs the crash report: on a fatal signal, stderr.log gets the faulting
  * address, the CPU registers and the code addresses on the stack (as
- * module+offset, for addr2line), plus the memory left. Called at start-up.
+ * module+offset, for addr2line), plus the memory left. Also turns core dumps
+ * off. Called at start-up.
  */
 void webos_crash_install(void);
+
+/**
+ * Deletes core dumps ("core", "core.<pid>") from the data folder, which the
+ * TV wrote on each crash before webos_crash_install() turned them off.
+ * Expects the data folder to be the working directory.
+ */
+void webos_crash_remove_core_dumps(void);
 
 /* ---- webos_shader_cache.c ---- */
 

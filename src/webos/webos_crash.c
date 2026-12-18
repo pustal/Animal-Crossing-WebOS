@@ -15,14 +15,25 @@
  * Everything in the handler is async-signal-safe: open/read/write on fixed
  * buffers, no stdio, no malloc. After writing, the default action runs so the
  * app ends as it otherwise would.
+ *
+ * No core dumps: the TV writes one into the data folder (the app's working
+ * directory) on every crash, a few hundred MB each with nothing on the TV to
+ * read them, and they filled the storage until updates could not install.
+ * The core size limit is set to 0 at start-up, and dumps left by earlier
+ * versions are deleted (webos_crash_remove_core_dumps()).
  */
 #include "webos_platform.h"
 
+#include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
 #include <ucontext.h>
 #include <unistd.h>
 
@@ -251,6 +262,11 @@ static void on_fatal_signal(int signal_number, siginfo_t *info, void *context)
 
 void webos_crash_install(void)
 {
+    /* Never write core dumps (see the file comment). */
+    const struct rlimit no_core = { 0, 0 };
+    if (setrlimit(RLIMIT_CORE, &no_core) != 0)
+        perror("[AC/webOS] could not turn core dumps off");
+
     /* Its own stack, so a stack overflow can still be reported. */
     static char alternate_stack[64 * 1024];
     stack_t stack;
@@ -267,4 +283,45 @@ void webos_crash_install(void)
     const int fatal[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
     for (size_t i = 0; i < sizeof(fatal) / sizeof(fatal[0]); ++i)
         sigaction(fatal[i], &action, NULL);
+}
+
+/** Whether @p name is a core dump's: "core" or "core.<digits>" (the TV's core_pattern). */
+static int is_core_dump_name(const char *name)
+{
+    if (strncmp(name, "core", 4) != 0)
+        return 0;
+    if (name[4] == '\0')
+        return 1;
+    if (name[4] != '.' || name[5] == '\0')
+        return 0;
+    for (const char *c = name + 5; *c; ++c) {
+        if (*c < '0' || *c > '9')
+            return 0;
+    }
+    return 1;
+}
+
+void webos_crash_remove_core_dumps(void)
+{
+    DIR *dir = opendir(".");
+    if (!dir)
+        return;
+    unsigned removed = 0;
+    unsigned long long freed = 0;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        struct stat info;
+        if (!is_core_dump_name(entry->d_name) || lstat(entry->d_name, &info) != 0 || !S_ISREG(info.st_mode))
+            continue;
+        if (unlink(entry->d_name) == 0) {
+            ++removed;
+            freed += (unsigned long long)info.st_size;
+        } else {
+            fprintf(stderr, "[AC/webOS] could not delete %s: %s\n", entry->d_name, strerror(errno));
+        }
+    }
+    closedir(dir);
+    if (removed)
+        printf("[AC/webOS] deleted %u core dump(s) left by earlier crashes, %.1f MB freed\n", removed,
+               (double)freed / (1024.0 * 1024.0));
 }

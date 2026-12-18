@@ -205,6 +205,7 @@ void android_bootstrap(void)
     setvbuf(stderr, NULL, _IONBF, 0);
 
     webos_crash_install();
+    webos_crash_remove_core_dumps();   /* before anything else needs the space */
     enable_profiler_if_requested();
     webos_gpu_profile_init();          /* before any shader is created */
     webos_remote_set_hints();          /* before pc_main.c calls SDL_Init */
