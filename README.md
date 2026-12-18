@@ -12,11 +12,14 @@ or with the `.ipk` from the [releases](https://github.com/pustal/Animal-Crossing
 
 ## How it works
 
-This project does not change the game code. It builds the
+This project builds the
 [ACGC Android port](https://github.com/zwaetschge/ACGC-Android-Port)
 (the [PC port](https://github.com/flyngmt/ACGC-PC-Port) of
 [ac-decomp](https://github.com/ACreTeam/ac-decomp) plus an OpenGL ES 3
-renderer path) for webOS, with a small webOS layer in `src/webos/`:
+renderer path) for webOS, with a small webOS layer in `src/webos/`. The game
+code is used as it is, apart from small crash fixes applied at build time to
+copies in the build folder ([patches/](patches/README.md)), each meant to go
+upstream:
 
 | File | What it does |
 |---|---|
@@ -27,6 +30,8 @@ renderer path) for webOS, with a small webOS layer in `src/webos/`:
 | `webos_bc_decode.c` | Lets the texture pack loader use BC1/BC3/BC7 (DXT) packs on a GPU without them: reports the extensions and decodes those uploads on the CPU, to RGBA or (if chosen) re-encoded to ETC2 |
 | `webos_etc2.cpp`, `webos_texture_cache.c` | ETC2 re-encoding of decoded textures with etcpak, and the `etc2_cache/` folder that keeps the results between launches; `tools/etc2_check/run.sh` checks the route, including the encoder built for the TV |
 | `webos_render_scale.c` | Internal resolution: the game draws into an offscreen framebuffer of the chosen size, scaled onto the screen at each frame; `tools/render_scale_check/run.sh` checks it |
+| `webos_game_guards.c` | Logs what the build-time game-code patches catch (`patches/`), e.g. an animation the game cannot play |
+| `webos_crash.c` | Crash report in `stderr.log` (registers and code addresses on the stack, for `addr2line` on the unstripped build) and no core dumps |
 | `webos_gl_state.c` | Saves and restores the GL state the overlay and the scaling touch, as the port tracks GL state itself |
 | `webos_gpu_profile.c` | Optional GPU timing mode for finding expensive draws (see Troubleshooting) |
 | `webos_overlay.c` | In-game panel with the upload page address, PIN and this project's link (remote key 1, controller LB) |

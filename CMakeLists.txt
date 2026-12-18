@@ -10,7 +10,7 @@
 #   cmake --build build-webos && cmake --build build-webos --target webos-package
 
 cmake_minimum_required(VERSION 3.21)
-project(AnimalCrossingWebOS VERSION 1.3.3 LANGUAGES C CXX)
+project(AnimalCrossingWebOS VERSION 1.3.4 LANGUAGES C CXX)
 
 set(AC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${AC_ROOT}/cmake")
@@ -120,6 +120,12 @@ list(APPEND GAME_CXX_SOURCES
     "${DECOMP_ROOT}/src/static/Famicom/ks_nes_core.cpp"
     "${DECOMP_ROOT}/src/static/Famicom/ks_nes_draw.cpp")
 
+# Build-time patches to the game code (patches/README.md): fixes for crashes the GameCube
+# shrugged off, applied to copies in the build folder; the port's checkout stays untouched.
+include(cmake/PatchPortSources.cmake)
+ac_patch_port_source(GAME_C_SOURCES "${AC_ROOT}/patches/acgc/0001-c_keyframe-bounded-key-search.patch"
+                     src/c_keyframe.c)
+
 # PC port layer.
 set(PC_NAMES
     pc_main pc_gx pc_gx_tev pc_gx_texture pc_gbi_runtime pc_os pc_dvd pc_pad pc_typing pc_card pc_vi
@@ -169,6 +175,7 @@ set_source_files_properties("${DECOMP_ROOT}/pc/src/pc_stubs_cpp.cpp" PROPERTIES 
 set(WEBOS_C_SOURCES
     src/webos/webos_bc_decode.c
     src/webos/webos_crash.c
+    src/webos/webos_game_guards.c
     src/webos/webos_gl_state.c
     src/webos/webos_glue.c
     src/webos/webos_gpu_profile.c
