@@ -10,7 +10,7 @@
 #   cmake --build build-webos && cmake --build build-webos --target webos-package
 
 cmake_minimum_required(VERSION 3.21)
-project(AnimalCrossingWebOS VERSION 1.3.1 LANGUAGES C CXX)
+project(AnimalCrossingWebOS VERSION 1.3.2 LANGUAGES C CXX)
 
 set(AC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${AC_ROOT}/cmake")
@@ -60,7 +60,9 @@ add_compile_definitions(
 )
 
 # Same flags as upstream: these neutralise the decomp's undefined-behaviour classes.
-add_compile_options(-O2 -fno-strict-aliasing -fwrapv)
+# -ffp-contract=off as upstream (8f46160): fused multiply-adds change float results, and the
+# game's logic expects the GameCube's separate multiply and add.
+add_compile_options(-O2 -fno-strict-aliasing -fwrapv -ffp-contract=off)
 # jaudio_NES C files use nullptr.
 add_compile_options($<$<COMPILE_LANGUAGE:C>:-Dnullptr=NULL>)
 # glibc extensions the port uses (dladdr/Dl_info in pc_main.c); g++ defines this already.
